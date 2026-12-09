@@ -1,5 +1,9 @@
 import "./style.css";
-import type { StarsGame as StarsGameInstance } from "./game/scenes/stars";
+import type {
+  RunResult,
+  TetrisGame as TetrisGameInstance,
+  TetrisHud,
+} from "./game/scenes/tetris";
 import { applyFinishedRun, createEmptyProgress } from "./game/domain/progress";
 import { PlatformClient, PlatformError } from "./platform/client";
 import { LoginSDK } from "./platform/ms-web-sdk";
@@ -38,7 +42,6 @@ const views: Record<Screen, HTMLElement> = {
   reward: element("#reward-view"),
   error: element("#error-view"),
 };
-const activityTitle = element<HTMLElement>("#activity-title");
 const activityMeta = element<HTMLElement>("#activity-meta");
 const environmentBadge = element<HTMLElement>("#environment-badge");
 const guestButton = element<HTMLButtonElement>("#guest-button");
@@ -51,16 +54,20 @@ const sendCodeButton = element<HTMLButtonElement>("#send-code");
 const loginSubmit = element<HTMLButtonElement>("#login-submit");
 const loginMessage = element<HTMLElement>("#login-message");
 const identityBadge = element<HTMLElement>("#identity-badge");
-const roundScore = element<HTMLOutputElement>("#round-score");
-const roundTime = element<HTMLOutputElement>("#round-time");
+const scoreValue = element<HTMLOutputElement>("#score");
+const levelValue = element<HTMLOutputElement>("#level");
+const linesValue = element<HTMLOutputElement>("#lines");
 const bestScore = element<HTMLOutputElement>("#best-score");
-const completedRuns = element<HTMLOutputElement>("#completed-runs");
 const gameContainer = element<HTMLElement>("#game");
 const gameStatus = element<HTMLElement>("#game-status");
 const saveStatus = element<HTMLElement>("#save-status");
 const startGameButton = element<HTMLButtonElement>("#start-game");
 const retrySaveButton = element<HTMLButtonElement>("#retry-save");
 const leaveGameButton = element<HTMLButtonElement>("#leave-game");
+const pauseGameButton = element<HTMLButtonElement>("#pause-game");
+const touchControls = element<HTMLElement>("#touch-controls");
+const entryRankingButton = element<HTMLButtonElement>("#entry-ranking");
+const entryMessage = element<HTMLElement>("#entry-message");
 const openRewardsButton = element<HTMLButtonElement>("#open-rewards");
 const rewardBackButton = element<HTMLButtonElement>("#reward-back");
 const rewardMessage = element<HTMLElement>("#reward-message");
@@ -82,7 +89,7 @@ let client: PlatformClient;
 let context: GameContext;
 let loginSDK: LoginSDK | undefined;
 let saveAdapter: SaveAdapter | undefined;
-let activeGame: StarsGameInstance | undefined;
+let activeGame: TetrisGameInstance | undefined;
 let formalSession: GameSession | undefined;
 let joinedActivities: GameActivitySummary[] = [];
 let selectedActivityID = "";
@@ -91,6 +98,10 @@ let activeActivityTab: ActivityCenterTab = "ranking";
 let identityMode: IdentityMode = "guest";
 let currentData: GameSaveData = createEmptyProgress();
 let countdownTimer: number | undefined;
+let pendingLeaderboard = false;
+let softDropTimer: number | undefined;
+let hudStatus: TetrisHud["status"] = "menu";
+let pausedForReward = false;
 
 document.body.dataset.screen = "boot";
 
@@ -118,7 +129,6 @@ function formatDate(value: string): string {
 
 function renderData(data: GameSaveData) {
   bestScore.value = String(data.leaderboard.value);
-  completedRuns.value = `${data.state.completed_runs} 局`;
 }
 
 function setSaveStatus(message: string, isError = false) {
@@ -167,8 +177,20 @@ async function enterFormalGame(session: GameSession) {
   if (!saveAdapter) {
     saveAdapter = new SaveAdapter(client, locator, context);
   }
-  const loaded = await saveAdapter.load();
-  currentData = loaded.data;
+  let restored = false;
+  setSaveStatus("");
+  try {
+    const loaded = await saveAdapter.load();
+    restored = loaded.exists;
+    currentData = loaded.data;
+  } catch (error) {
+    // A failed read must not block play; keep the session and start fresh.
+    currentData = saveAdapter.useFallbackProgress();
+    setSaveStatus(
+      `存档读取失败，本次以新进度开始：${userFacingSaveError(error)}`,
+      true,
+    );
+  }
   renderData(currentData);
   setScreen("game");
   identityBadge.textContent = session.user_public.display_name
@@ -176,19 +198,37 @@ async function enterFormalGame(session: GameSession) {
     : "已登录玩家";
   openRewardsButton.hidden = joinedActivities.length === 0;
   leaveGameButton.textContent = "退出登录";
+  pauseGameButton.textContent = "暂停";
+  pauseGameButton.disabled = true;
   const activeCount = joinedActivities.filter((activity) => {
     const now = Date.now();
     return Date.parse(activity.starts_at) <= now && Date.parse(activity.ends_at) > now;
   }).length;
   const historyCount = joinedActivities.length - activeCount;
-  setSaveStatus(
-    loaded.exists
-      ? `已恢复基础存档；同步 ${activeCount} 个进行中活动，可查看 ${historyCount} 个历史活动。`
-      : joinedActivities.length
-        ? `首次登录；已自动加入 ${activeCount} 个进行中活动，可查看 ${historyCount} 个历史活动。`
-        : "首次登录；当前没有进行中的活动，进度保存到基础存档。",
-  );
-  void prepareGame();
+  if (!saveStatus.classList.contains("error")) {
+    setSaveStatus(
+      restored
+        ? `已恢复最高分 ${currentData.leaderboard.value}；同步 ${activeCount} 个进行中活动，可查看 ${historyCount} 个历史活动。`
+        : joinedActivities.length
+          ? `首次登录；已自动加入 ${activeCount} 个进行中活动，可查看 ${historyCount} 个历史活动。`
+          : "首次登录；当前没有进行中的活动，进度保存到基础存档。",
+    );
+  }
+  if (pendingLeaderboard) {
+    pendingLeaderboard = false;
+    if (joinedActivities.length) {
+      setScreen("reward");
+      syncActivitySelector();
+      setActivityCenterTab("ranking");
+      void loadActivityCenter();
+    } else {
+      setScreen("game");
+      gameStatus.textContent = "当前没有进行中的活动排行榜，可直接开始游戏。";
+      void prepareGame();
+    }
+  } else {
+    void prepareGame();
+  }
 }
 
 async function exchangeExistingToken(sdk: LoginSDK): Promise<boolean> {
@@ -290,23 +330,23 @@ async function submitLogin(event: SubmitEvent) {
   }
 }
 
-async function persistFormalRun(durationMS: number) {
+async function persistFormalRun(run: RunResult) {
   if (!saveAdapter || !formalSession) return;
   startGameButton.disabled = true;
   retrySaveButton.hidden = true;
-  setSaveStatus("正在保存游戏进度…");
+  setSaveStatus("正在保存本局成绩…");
   try {
-    const saved = await saveAdapter.saveFinished(durationMS);
+    const saved = await saveAdapter.saveFinished(run);
     currentData = saved.data;
     renderData(currentData);
-    gameStatus.textContent = "收集完成！游戏进度已保存。";
+    gameStatus.textContent = `游戏结束 · 本局得分 ${run.score}`;
     setSaveStatus(
-      `已保存 · 最高分 ${saved.data.leaderboard.value} · 已完成 ${saved.data.state.completed_runs} 局`,
+      `已保存 · 最高分 ${saved.data.leaderboard.value} · 累计 ${saved.data.state.completed_runs} 局`,
     );
   } catch (error) {
     currentData = saveAdapter.getData();
     renderData(currentData);
-    gameStatus.textContent = "收集完成，但游戏进度尚未保存。";
+    gameStatus.textContent = `游戏结束 · 本局得分 ${run.score}，成绩尚未保存。`;
     setSaveStatus(userFacingSaveError(error), true);
     retrySaveButton.hidden = !saveAdapter.hasPendingSave();
     if (error instanceof PlatformError && error.status === 401) {
@@ -315,6 +355,7 @@ async function persistFormalRun(durationMS: number) {
     }
   } finally {
     startGameButton.disabled = saveAdapter.hasPendingSave();
+    startGameButton.textContent = "再来一局";
   }
 }
 
@@ -328,9 +369,10 @@ async function retrySave() {
     renderData(currentData);
     retrySaveButton.hidden = true;
     startGameButton.disabled = false;
-    gameStatus.textContent = "收集完成！游戏进度已保存。";
+    startGameButton.textContent = "再来一局";
+    gameStatus.textContent = `已保存 · 本局得分 ${saved.data.last_run.value}`;
     setSaveStatus(
-      `已保存 · 最高分 ${saved.data.leaderboard.value} · 已完成 ${saved.data.state.completed_runs} 局`,
+      `已保存 · 最高分 ${saved.data.leaderboard.value} · 累计 ${saved.data.state.completed_runs} 局`,
     );
   } catch (error) {
     setSaveStatus(userFacingSaveError(error), true);
@@ -607,6 +649,10 @@ async function loadActivityCenter() {
 
 async function openRewardCenter(activityID?: string) {
   if (!formalSession || joinedActivities.length === 0) return;
+  if (hudStatus === "playing" && activeGame) {
+    activeGame.togglePause();
+    pausedForReward = true;
+  }
   if (activityID) selectedActivityID = activityID;
   syncActivitySelector();
   setScreen("reward");
@@ -641,48 +687,111 @@ async function submitRewardAddress(event: SubmitEvent) {
   }
 }
 
+function stopSoftDrop() {
+  if (softDropTimer !== undefined) {
+    window.clearInterval(softDropTimer);
+    softDropTimer = undefined;
+  }
+}
+
+function startSoftDrop() {
+  stopSoftDrop();
+  softDropTimer = window.setInterval(() => activeGame?.softDropStep(), 55);
+}
+
+function applyHud(hud: TetrisHud) {
+  hudStatus = hud.status;
+  scoreValue.value = String(hud.score);
+  levelValue.value = String(hud.level);
+  linesValue.value = String(hud.lines);
+  const inPlay = hud.status === "playing" || hud.status === "paused";
+  pauseGameButton.disabled = !inPlay;
+  pauseGameButton.textContent = hud.status === "paused" ? "继续" : "暂停";
+  touchControls.hidden = !inPlay;
+  if (!inPlay) stopSoftDrop();
+  if (hud.status === "menu") {
+    startGameButton.disabled = false;
+    startGameButton.textContent = "开始游戏";
+  } else if (inPlay) {
+    startGameButton.disabled = true;
+    startGameButton.textContent = "重新开始";
+  }
+}
+
+function handleFinish(run: RunResult) {
+  stopSoftDrop();
+  startGameButton.textContent = "再来一局";
+  if (identityMode === "guest") {
+    currentData = applyFinishedRun(currentData, run);
+    renderData(currentData);
+    gameStatus.textContent = `游戏结束 · 本局得分 ${run.score}`;
+    setSaveStatus("游客成绩仅本次有效，不保存、不参与排行榜。");
+    startGameButton.disabled = false;
+    return;
+  }
+  void persistFormalRun(run);
+}
+
+function openLeaderboardFromGame(): string | null {
+  if (identityMode === "guest" || !formalSession) {
+    return "游客不参与排行榜，登录后可上榜。";
+  }
+  if (!joinedActivities.length) {
+    return "当前没有进行中的活动排行榜。";
+  }
+  void openRewardCenter(selectedActivityID || undefined);
+  return null;
+}
+
 async function prepareGame() {
-  if (identityMode === "formal" && saveAdapter?.hasPendingSave()) return;
   activeGame?.destroy();
-  roundScore.value = "0 / 6";
-  roundTime.value = "30 秒";
+  stopSoftDrop();
+  scoreValue.value = "0";
+  levelValue.value = "1";
+  linesValue.value = "0";
   startGameButton.disabled = true;
-  startGameButton.textContent = "重新开始";
-  gameStatus.textContent = "点击开始收集。";
+  startGameButton.textContent = "开始游戏";
+  gameStatus.textContent = "点击开始游戏。";
   retrySaveButton.hidden = true;
-  const { StarsGame } = await import("./game/scenes/stars");
-  activeGame = new StarsGame(gameContainer, {
+  pauseGameButton.disabled = true;
+  touchControls.hidden = true;
+  const { TetrisGame } = await import("./game/scenes/tetris");
+  activeGame = new TetrisGame(gameContainer, {
     onReady() {
-      startGameButton.disabled = false;
+      if (!saveAdapter?.hasPendingSave()) startGameButton.disabled = false;
     },
-    onProgress(count, seconds) {
-      roundScore.value = `${count} / 6`;
-      roundTime.value = `${seconds} 秒`;
+    onHud(hud) {
+      applyHud(hud);
     },
-    onFinish(won, durationMS) {
-      startGameButton.disabled = true;
-      if (!won) {
-        gameStatus.textContent = "时间到了，再试一次吧。";
-        startGameButton.disabled = false;
-        return;
-      }
-      if (identityMode === "guest") {
-        currentData = applyFinishedRun(currentData, durationMS);
-        renderData(currentData);
-        gameStatus.textContent = "收集完成！";
-        setSaveStatus("游客成绩仅本次有效，不保存、不参与排行榜。");
-        startGameButton.disabled = false;
-        return;
-      }
-      void persistFormalRun(durationMS);
+    onStart() {
+      beginRound();
+    },
+    onRestart() {
+      beginRound();
+    },
+    onLeaderboard() {
+      return openLeaderboardFromGame();
+    },
+    onFinish(run) {
+      handleFinish(run);
     },
   });
 }
 
 function beginRound() {
   if (!activeGame) return;
+  if (identityMode === "formal" && saveAdapter?.hasPendingSave()) {
+    gameStatus.textContent = "上一局成绩尚未保存，请先重试保存。";
+    return;
+  }
+  stopSoftDrop();
   startGameButton.disabled = true;
-  gameStatus.textContent = "点击亮起的星星。";
+  gameStatus.textContent = "游戏进行中。";
+  if (identityMode === "guest") {
+    setSaveStatus("游客成绩不保存、不参与排行榜。");
+  } else {
+    setSaveStatus("");
+  }
   activeGame.begin();
 }
 
@@ -698,7 +807,7 @@ function beginGuestGame() {
   identityBadge.textContent = "游客";
   openRewardsButton.hidden = true;
   leaveGameButton.textContent = "返回选择";
-  setSaveStatus("游客进度不保存、不参与排行榜。");
+  setSaveStatus("游客成绩不保存、不参与排行榜。");
   setScreen("game");
   void prepareGame();
 }
@@ -717,10 +826,11 @@ async function leaveGame() {
 async function boot() {
   setScreen("boot");
   if (isPreviewMode(window.location)) {
-    activityMeta.textContent = "预览模式 · 游客进度仅保存在本机，不参与排行榜。";
+    activityMeta.textContent = "预览模式 · 游客成绩仅本次有效，不保存、不参与排行榜。";
     environmentBadge.textContent = "平台预览";
     environmentBadge.hidden = false;
     loginButton.disabled = true;
+    entryRankingButton.disabled = true;
     setScreen("entry");
     return;
   }
@@ -734,15 +844,18 @@ async function boot() {
     if (!context.release_compatible) {
       throw new Error("当前游戏代码版本与活动统计定义不兼容");
     }
-    activityTitle.textContent = context.title;
     activityMeta.textContent = context.active_activities.length
-      ? `当前 ${context.active_activities.length} 个活动进行中 · 登录后自动参与全部活动`
-      : "当前没有进行中的活动 · 登录后保存基础进度";
+      ? `${context.title} · 当前 ${context.active_activities.length} 个活动进行中 · 登录后自动参与全部活动`
+      : `${context.title} · 当前没有进行中的活动 · 登录后保存最高分并上榜`;
     openRewardsButton.hidden = true;
     environmentBadge.textContent =
       context.auth?.env === "prod" ? "正式环境" : "测试环境";
     environmentBadge.hidden = false;
-    if (!context.auth) loginButton.disabled = true;
+    if (!context.auth) {
+      loginButton.disabled = true;
+      entryRankingButton.disabled = true;
+      entryMessage.textContent = "当前游戏未配置登录服务，排行榜仅对登录玩家开放。";
+    }
     setScreen("entry");
   } catch (error) {
     showError(
@@ -755,15 +868,58 @@ async function boot() {
 guestButton.addEventListener("click", beginGuestGame);
 loginButton.addEventListener("click", () => void openLogin());
 loginBack.addEventListener("click", () => {
+  pendingLeaderboard = false;
+  entryMessage.textContent = "";
   setLoginMessage("");
   setScreen("entry");
+});
+entryRankingButton.addEventListener("click", () => {
+  entryMessage.textContent = "";
+  if (isPreviewMode(window.location)) {
+    entryMessage.textContent = "预览模式暂不支持排行榜。";
+    return;
+  }
+  if (!context?.auth) {
+    entryMessage.textContent = "当前游戏未配置登录服务，排行榜仅对登录玩家开放。";
+    return;
+  }
+  pendingLeaderboard = true;
+  entryMessage.textContent = "登录后将打开排行榜。";
+  void openLogin();
 });
 sendCodeButton.addEventListener("click", () => void sendCode());
 loginForm.addEventListener("submit", (event) => void submitLogin(event));
 startGameButton.addEventListener("click", beginRound);
+pauseGameButton.addEventListener("click", () => activeGame?.togglePause());
 retrySaveButton.addEventListener("click", () => void retrySave());
-leaveGameButton.addEventListener("click", () => void leaveGame());
+leaveGameButton.addEventListener("click", () => {
+  stopSoftDrop();
+  void leaveGame();
+});
 openRewardsButton.addEventListener("click", () => void openRewardCenter());
+for (const button of touchControls.querySelectorAll<HTMLButtonElement>(
+  "[data-action]",
+)) {
+  const action = button.dataset.action;
+  button.addEventListener("contextmenu", (event) => event.preventDefault());
+  button.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    if (action === "soft") {
+      activeGame?.softDropStep();
+      startSoftDrop();
+      return;
+    }
+    if (action === "left") activeGame?.moveLeft();
+    else if (action === "right") activeGame?.moveRight();
+    else if (action === "rotate") activeGame?.rotate();
+    else if (action === "hard") activeGame?.hardDrop();
+  });
+  if (action === "soft") {
+    for (const name of ["pointerup", "pointercancel", "pointerleave"]) {
+      button.addEventListener(name, () => stopSoftDrop());
+    }
+  }
+}
 activitySelector.addEventListener("change", () => {
   selectedActivityID = activitySelector.value;
   rewardAddressForm.hidden = true;
@@ -778,13 +934,25 @@ for (const button of document.querySelectorAll<HTMLButtonElement>(
     if (tab) setActivityCenterTab(tab);
   });
 }
-rewardBackButton.addEventListener("click", () => setScreen("game"));
+rewardBackButton.addEventListener("click", () => {
+  setScreen("game");
+  if (!activeGame) {
+    gameStatus.textContent = "点击开始游戏。";
+    void prepareGame();
+  } else if (pausedForReward) {
+    pausedForReward = false;
+    activeGame.togglePause();
+  }
+});
 rewardAddressForm.addEventListener(
   "submit",
   (event) => void submitRewardAddress(event),
 );
 retryContextButton.addEventListener("click", () => window.location.reload());
-window.addEventListener("pagehide", () => activeGame?.destroy(), {
+window.addEventListener("pagehide", () => {
+  stopSoftDrop();
+  activeGame?.destroy();
+}, {
   once: true,
 });
 

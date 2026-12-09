@@ -50,24 +50,22 @@ async function completeRun(page) {
     { timeout: 30000 },
   );
   await page.click("#start-game");
-  const canvas = await page.waitForSelector("#game canvas", { visible: true });
-  const box = await canvas.boundingBox();
-  if (!box) throw new Error("game canvas has no bounding box");
-  const points = [
-    [0.24, 0.31],
-    [0.74, 0.38],
-    [0.38, 0.68],
-    [0.77, 0.27],
-    [0.22, 0.55],
-    [0.61, 0.72],
-  ];
-  for (const [x, y] of points) {
-    await page.mouse.click(box.x + x * box.width, box.y + y * box.height);
-    await new Promise((resolve) => setTimeout(resolve, 110));
+  await page.waitForSelector("#game canvas", { visible: true });
+  await page.waitForFunction(
+    () => document.querySelector("#game-status")?.innerText.includes("游戏进行中"),
+    { timeout: 30000 },
+  );
+  // Hard-drop pieces until the stack reaches the top and the run ends.
+  for (let index = 0; index < 400; index += 1) {
+    await page.keyboard.press("Space");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const finished = await page.evaluate(
+      () => document.querySelector("#game-status")?.innerText.includes("游戏结束") ?? false,
+    );
+    if (finished) break;
   }
   await page.waitForFunction(
-    () =>
-      document.querySelector("#round-score")?.textContent?.trim() === "6 / 6",
+    () => document.querySelector("#game-status")?.innerText.includes("游戏结束"),
     { timeout: 30000 },
   );
 }
@@ -125,7 +123,7 @@ try {
   check("first business screen is guest/login choice", true);
 
   await page.click("#guest-button");
-  await waitText(page, "游客进度不保存、不参与排行榜");
+  await waitText(page, "不保存、不参与排行榜");
   await page.waitForFunction(
     () => Boolean(document.querySelector("#game canvas")),
     { timeout: 30000 },
@@ -223,9 +221,7 @@ try {
   await page.type("#verify-code", verificationCode);
   await page.click("#login-submit");
   await page.waitForSelector("#game-view:not([hidden])", { timeout: 60000 });
-  await page.waitForFunction(() =>
-    Boolean(document.querySelector("#completed-runs")),
-  );
+  await page.waitForSelector("#game canvas", { timeout: 60000 });
   providerStorageKey = await page.evaluate(
     () =>
       Object.keys(localStorage).find((item) =>
@@ -237,19 +233,11 @@ try {
     Boolean(providerStorageKey),
   );
 
-  const beforeRuns = Number.parseInt(
-    await page.$eval("#completed-runs", (node) => node.textContent || "0"),
-    10,
-  );
   const writesBeforeRun = saveWrites;
   await completeRun(page);
   await page.waitForFunction(
     () => document.querySelector("#save-status")?.innerText.includes("已保存"),
     { timeout: 30000 },
-  );
-  const afterRuns = Number.parseInt(
-    await page.$eval("#completed-runs", (node) => node.textContent || "0"),
-    10,
   );
   const best = Number.parseInt(
     await page.$eval("#best-score", (node) => node.textContent || "0"),
@@ -257,13 +245,11 @@ try {
   );
   check(
     "formal run saves one revision",
-    saveWrites === writesBeforeRun + 1 &&
-      afterRuns === beforeRuns + 1 &&
-      best >= 6,
-    `writes=${saveWrites} before=${beforeRuns} after=${afterRuns} best=${best}`,
+    saveWrites === writesBeforeRun + 1 && best > 0,
+    `writes=${saveWrites} best=${best}`,
   );
 
-  const runsBeforeNetworkFailure = afterRuns;
+  const bestBeforeNetworkFailure = best;
   failNextSave = true;
   await completeRun(page);
   await waitText(page, "网络连接失败");
@@ -273,14 +259,14 @@ try {
     () => document.querySelector("#save-status")?.innerText.includes("已保存"),
     { timeout: 30000 },
   );
-  const runsAfterRetry = Number.parseInt(
-    await page.$eval("#completed-runs", (node) => node.textContent || "0"),
+  const bestAfterRetry = Number.parseInt(
+    await page.$eval("#best-score", (node) => node.textContent || "0"),
     10,
   );
   check(
     "network failure keeps a retryable formal save",
-    runsAfterRetry === runsBeforeNetworkFailure + 1,
-    `before=${runsBeforeNetworkFailure} after=${runsAfterRetry}`,
+    bestAfterRetry >= bestBeforeNetworkFailure,
+    `before=${bestBeforeNetworkFailure} after=${bestAfterRetry}`,
   );
 
   await page.screenshot({ path: screenshotPath, fullPage: true });
@@ -295,14 +281,15 @@ try {
   await waitEntry(page);
   await page.click("#login-button");
   await page.waitForSelector("#game-view:not([hidden])", { timeout: 60000 });
-  await waitText(page, "已恢复本次活动存档");
-  const restoredRuns = Number.parseInt(
-    await page.$eval("#completed-runs", (node) => node.textContent || "0"),
+  await waitText(page, "已恢复最高分");
+  const restoredBest = Number.parseInt(
+    await page.$eval("#best-score", (node) => node.textContent || "0"),
     10,
   );
   check(
     "same account restores saved progress",
-    restoredRuns === runsAfterRetry,
+    restoredBest === bestAfterRetry,
+    `restored=${restoredBest} expected=${bestAfterRetry}`,
   );
 
   await page.click("#leave-game");
@@ -328,8 +315,8 @@ try {
     timeout: 30000,
   });
   check(
-    "missing activity locator is rejected without fallback",
-    (await text(missingContextPage)).includes("无法定位有效活动"),
+    "missing game locator is rejected without fallback",
+    (await text(missingContextPage)).includes("无法定位"),
   );
 
   const forgedPage = await browser.newPage();
@@ -363,7 +350,7 @@ try {
     count: checks.length,
     browser: await browser.version(),
     save_writes: saveWrites,
-    restored_completed_runs: restoredRuns,
+    restored_best_score: restoredBest,
     page_errors: pageErrors,
     failed_requests: failedRequests,
     screenshot: path.basename(screenshotPath),

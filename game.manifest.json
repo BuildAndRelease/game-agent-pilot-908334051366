@@ -42,8 +42,8 @@
       "label": "活动最终最高分"
     },
     "daily_task_fixture": "contract/daily-task-cases.json",
-    "daily_progress_label": "每日收集星星",
-    "daily_progress_unit": "颗",
+    "daily_progress_label": "每日消除行数",
+    "daily_progress_unit": "行",
     "daily_tasks": [
       {
         "id": "daily-participate",
@@ -61,7 +61,7 @@
       },
       {
         "id": "daily-stars-10",
-        "label": "每日收集 10 颗星",
+        "label": "每日消除 10 行",
         "field": "daily.primary_progress",
         "operator": "gte",
         "value": 10

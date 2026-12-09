@@ -6,10 +6,74 @@ import type {
   SaveRecord,
   SaveRequest,
 } from "../platform/types";
-import { applyFinishedRun, createEmptyProgress } from "../game/domain/progress";
+import {
+  MAX_SCORE,
+  applyFinishedRun,
+  createEmptyProgress,
+  type FinishedRunSummary,
+} from "../game/domain/progress";
 
 interface PendingSave {
   request: SaveRequest;
+}
+
+function safeInteger(value: unknown, maximum = Number.MAX_SAFE_INTEGER): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 0;
+  return Math.min(maximum, Math.max(0, Math.round(value)));
+}
+
+function safeDate(value: unknown): string {
+  return typeof value === "string" && !Number.isNaN(Date.parse(value)) ? value : "";
+}
+
+function safeDay(value: unknown): string | null {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? value
+    : null;
+}
+
+/**
+ * Degrade malformed or partial save payloads to a valid in-memory shape so a
+ * single bad record cannot block play. Values are clamped to the save schema.
+ */
+export function normalizeSaveData(raw: unknown, now = Date.now()): GameSaveData {
+  const empty = createEmptyProgress(now);
+  if (!raw || typeof raw !== "object") return empty;
+  const source = raw as Partial<GameSaveData>;
+  const state = source.state ?? empty.state;
+  const leaderboard = source.leaderboard ?? empty.leaderboard;
+  const stats = source.stats ?? empty.stats;
+  const lastRun = source.last_run ?? empty.last_run;
+  const daily = source.daily ?? empty.daily;
+  return {
+    state: {
+      completed_runs: safeInteger(state.completed_runs),
+      total_stars: safeInteger(state.total_stars),
+    },
+    leaderboard: {
+      eligible: leaderboard.eligible !== false,
+      value: safeInteger(leaderboard.value, MAX_SCORE),
+      secondary_value: safeInteger(leaderboard.secondary_value),
+      achieved_at: safeDate(leaderboard.achieved_at),
+    },
+    stats: {
+      finished_run_count: safeInteger(stats.finished_run_count),
+      finished_duration_ms: safeInteger(stats.finished_duration_ms),
+    },
+    last_run: {
+      completed: lastRun.completed === true,
+      value: safeInteger(lastRun.value, MAX_SCORE),
+      secondary_value: safeInteger(lastRun.secondary_value),
+      achieved_at: safeDate(lastRun.achieved_at),
+    },
+    daily: {
+      period_date: safeDay(daily.period_date) ?? empty.daily.period_date,
+      participated: daily.participated === true,
+      completed_runs: safeInteger(daily.completed_runs),
+      play_seconds: safeInteger(daily.play_seconds),
+      primary_progress: safeInteger(daily.primary_progress),
+    },
+  };
 }
 
 export class SaveAdapter {
@@ -30,15 +94,23 @@ export class SaveAdapter {
       this.data = createEmptyProgress();
       return { exists: false, data: this.data };
     }
-    this.revision = loaded.record.meta.revision;
-    this.data = loaded.record.data;
+    this.revision = safeInteger(loaded.record.meta.revision);
+    this.data = normalizeSaveData(loaded.record.data);
     this.pending = null;
     return { exists: true, data: this.data };
   }
 
-  async saveFinished(durationMS: number): Promise<SaveRecord> {
+  /** Use an empty in-memory save after a failed load, keeping play available. */
+  useFallbackProgress(): GameSaveData {
+    this.revision = 0;
+    this.data = createEmptyProgress();
+    this.pending = null;
+    return this.data;
+  }
+
+  async saveFinished(run: FinishedRunSummary): Promise<SaveRecord> {
     if (this.pending) return this.retryPending();
-    this.data = applyFinishedRun(this.data, durationMS);
+    this.data = applyFinishedRun(this.data, run);
     this.pending = {
       request: {
         save_slot: "default",
@@ -57,7 +129,7 @@ export class SaveAdapter {
     if (!this.pending) throw new Error("没有待重试的保存");
     const saved = await this.client.save(this.pending.request);
     this.revision = saved.meta.revision;
-    this.data = saved.data;
+    this.data = normalizeSaveData(saved.data);
     this.pending = null;
     return saved;
   }

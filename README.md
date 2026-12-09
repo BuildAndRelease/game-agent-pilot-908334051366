@@ -2,6 +2,8 @@
 
 Versioned starter used when the platform creates a game repository. It contains the mandatory guest/login entry, `ms-web-sdk@0.4.29` adapter, activity context, JSON save adapter and a deterministic Phaser validation game. Games do not contain a platform server.
 
+This build ships a classic **俄罗斯方块 (Tetris)** game: 10×20 board, 7-bag randomizer, SRS rotation with wall kicks, soft/hard drop, one-slot hold, three next previews, and 100/300/500/800 × level line scoring. Gameplay values live in `src/game/domain/tetrisConfig.ts`; pure rules are unit-tested from `src/game/domain/tetris.ts`.
+
 The activity URL must identify `game_id`, `activity_id` and `release_id` in the query string or in a `/games/<game_id>/activities/<activity_id>/` path plus `release_id`. The first business screen is always the guest/login choice. Guest progress stays in memory and never calls the save API.
 
 ## Standard activity signals
@@ -15,6 +17,8 @@ activity score from zero; pre-activity lifetime scores never seed an activity
 leaderboard.
 
 Every save also includes a `daily` object using Asia/Shanghai: `period_date`, `participated`, `completed_runs`, `play_seconds`, and `primary_progress`. `game.manifest.json.reward_targets` declares the ranking reward period and daily task presets, and `contract/daily-task-cases.json` proves their conditions. `npm run contract:check` rejects missing fields, invalid task declarations, or fixture mismatches. Business users select a declared task preset rather than entering schema paths.
+
+For this Tetris build, `leaderboard.value` is the best single-run score and `leaderboard.secondary_value` is the duration of that run in milliseconds (ascending tie-break). `daily.primary_progress` accumulates lines cleared today; `state.total_stars` keeps the lifetime cleared-line count because the schema field names are fixed by the platform.
 
 The top bar exposes an explicit **活动中心** after formal login. It contains
 total ranking, my result, my rewards, and physical-award address tabs. Guest

@@ -323,7 +323,7 @@ input::placeholder {
   font-size: 30px;
 }
 
-.progress {
+.game-hud {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 16px;
@@ -335,13 +335,49 @@ input::placeholder {
   font-size: 12px;
 }
 
-.progress output {
+.game-hud output {
   display: block;
   margin-top: 3px;
   color: var(--ink);
   font-size: 18px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.entry-info {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1px solid #d7dbd0;
+  border-radius: var(--radius);
+  background: #f2f4eb;
+}
+
+.entry-info p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.entry-info p + p {
+  margin-top: 8px;
+}
+
+.entry-ranking {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 14px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.entry-ranking:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .game-canvas {
@@ -438,30 +474,108 @@ body[data-screen="game"] .game-heading .text-button {
   backdrop-filter: blur(10px);
 }
 
-body[data-screen="game"] .progress {
+body[data-screen="game"] .heading-actions {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+body[data-screen="game"] .game-heading {
+  padding-bottom: 34px;
+}
+
+body[data-screen="game"] .game-hud {
   position: absolute;
   z-index: 9;
-  top: max(74px, calc(env(safe-area-inset-top) + 68px));
+  top: max(66px, calc(env(safe-area-inset-top) + 60px));
   right: max(12px, env(safe-area-inset-right));
   left: max(12px, env(safe-area-inset-left));
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px 18px;
+  justify-content: space-between;
+  gap: 8px;
   margin: 0;
-  padding: 10px 14px;
+  padding: 9px 14px;
   border: 1px solid rgb(247 241 215 / 15%);
   border-radius: 12px;
   background: rgb(4 15 12 / 48%);
   color: rgb(247 241 215 / 72%);
+  font-size: 10px;
   backdrop-filter: blur(10px);
   pointer-events: none;
 }
 
-body[data-screen="game"] .progress output {
-  display: inline;
-  margin: 0 0 0 3px;
+body[data-screen="game"] .game-hud span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+body[data-screen="game"] .game-hud output {
+  display: block;
+  margin: 0;
   color: #fff6d5;
-  font-size: 14px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.touch-controls {
+  display: none;
+}
+
+body[data-screen="game"] .touch-controls {
+  position: absolute;
+  z-index: 11;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(96px, calc(env(safe-area-inset-bottom) + 88px));
+  left: max(12px, env(safe-area-inset-left));
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0;
+}
+
+.touch-controls button {
+  height: 58px;
+  border: 1px solid rgb(247 241 215 / 28%);
+  border-radius: 14px;
+  background: rgb(4 15 12 / 62%);
+  color: #f7f1d7;
+  font-size: 23px;
+  line-height: 1;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  backdrop-filter: blur(8px);
+}
+
+.touch-controls button:active {
+  border-color: #f0d477;
+  background: rgb(233 200 111 / 28%);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  body[data-screen="game"] .touch-controls {
+    display: none !important;
+  }
+}
+
+/* Touch devices are laid out for portrait; ask for rotation instead of showing
+   a crushed 20-row board in landscape. */
+@media (orientation: landscape) and (max-height: 560px) and (pointer: coarse) {
+  body[data-screen="game"]::after {
+    position: fixed;
+    z-index: 50;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: #07110e;
+    color: #f7f1d7;
+    content: "请将设备竖屏游玩";
+    font-size: 20px;
+    font-weight: 700;
+  }
 }
 
 body[data-screen="game"] .game-canvas {

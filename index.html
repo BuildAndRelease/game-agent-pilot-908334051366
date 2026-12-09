@@ -7,14 +7,14 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <meta name="theme-color" content="#ecf0e7" />
-    <title>星光收集 · 活动游戏</title>
+    <title>俄罗斯方块 · 活动游戏</title>
   </head>
   <body>
     <main class="app-shell">
       <header class="topbar">
-        <div class="brand" aria-label="星光收集">
-          <span class="brand-mark" aria-hidden="true">✦</span>
-          <span>星光收集</span>
+        <div class="brand" aria-label="俄罗斯方块">
+          <span class="brand-mark" aria-hidden="true">▦</span>
+          <span>俄罗斯方块</span>
         </div>
         <span id="environment-badge" class="environment-badge" hidden></span>
       </header>
@@ -27,12 +27,22 @@
 
       <section id="entry-view" class="panel" hidden>
         <span class="eyebrow">活动小游戏</span>
-        <h1 id="activity-title">星光收集</h1>
+        <h1 id="activity-title">俄罗斯方块</h1>
         <p id="activity-meta" class="lede"></p>
+        <div class="entry-info" aria-label="玩法说明">
+          <p>
+            10 列 × 20 行经典棋盘，7 种方块轮换出现。消 1 / 2 / 3 / 4 行分别得
+            100 / 300 / 500 / 800 分并乘以当前等级，每消 10 行升一级，下落更快。
+          </p>
+          <p>
+            键盘：← → 移动，↑ / X 旋转，Z 反向旋转，↓ 软降，空格 硬降，C 暂存，
+            P 暂停。移动端可使用屏幕按钮。
+          </p>
+        </div>
         <div class="entry-choices">
           <button id="guest-button" class="choice-button" type="button">
             <strong>游客游玩</strong>
-            <span>本次进度不保存，不参与排行榜</span>
+            <span>立即开始，本次成绩不保存，不参与排行榜</span>
           </button>
           <button
             id="login-button"
@@ -40,9 +50,13 @@
             type="button"
           >
             <strong>登录参与</strong>
-            <span>手机验证码登录，保存进度并参与活动</span>
+            <span>手机验证码登录，保存最高分并参与排行榜</span>
           </button>
         </div>
+        <button id="entry-ranking" class="entry-ranking" type="button">
+          查看排行榜
+        </button>
+        <p id="entry-message" class="status-message" role="status"></p>
         <p class="entry-note">
           登录即参与当前活动，无需报名。游客成绩不会被转入登录账号。
         </p>
@@ -95,32 +109,42 @@
         <div class="game-heading">
           <div>
             <span id="identity-badge" class="eyebrow">游客</span>
-            <h1>星光收集</h1>
+            <h1>俄罗斯方块</h1>
           </div>
           <div class="heading-actions">
             <button id="open-rewards" class="text-button" type="button" hidden>
-              活动中心
+              排行榜
+            </button>
+            <button id="pause-game" class="text-button" type="button" disabled>
+              暂停
             </button>
             <button id="leave-game" class="text-button" type="button">
               返回选择
             </button>
           </div>
         </div>
-        <div class="progress" aria-label="游戏进度">
-          <span>本轮收集 <output id="round-score">0 / 6</output></span>
-          <span>剩余 <output id="round-time">30 秒</output></span>
-          <span>最高分 <output id="best-score">0</output></span>
-          <span>已完成 <output id="completed-runs">0 局</output></span>
+        <div class="game-hud" aria-label="游戏数据">
+          <span>分数 <output id="score">0</output></span>
+          <span>等级 <output id="level">1</output></span>
+          <span>消行 <output id="lines">0</output></span>
+          <span>最高 <output id="best-score">0</output></span>
         </div>
         <div
           id="game"
           class="game-canvas"
-          aria-label="点击画面中亮起的星星"
+          aria-label="俄罗斯方块游戏区域"
         ></div>
+        <div id="touch-controls" class="touch-controls" hidden aria-label="触摸控制">
+          <button type="button" data-action="left" aria-label="左移">←</button>
+          <button type="button" data-action="rotate" aria-label="旋转">⟳</button>
+          <button type="button" data-action="right" aria-label="右移">→</button>
+          <button type="button" data-action="soft" aria-label="软降">↓</button>
+          <button type="button" data-action="hard" aria-label="硬降">⤓</button>
+        </div>
         <div class="game-footer">
           <div>
             <p id="game-status" class="game-status" role="status">
-              点击开始收集。
+              点击开始游戏。
             </p>
             <p id="save-status" class="save-status" role="status"></p>
           </div>
@@ -129,7 +153,7 @@
               重试保存
             </button>
             <button id="start-game" class="primary" type="button">
-              开始收集
+              开始游戏
             </button>
           </div>
         </div>
