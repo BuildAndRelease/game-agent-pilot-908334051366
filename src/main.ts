@@ -103,10 +103,21 @@ let softDropTimer: number | undefined;
 let hudStatus: TetrisHud["status"] = "menu";
 let pausedForReward = false;
 
+/**
+ * 首屏背景图的地址：随附素材放在 public/assets/imported 中，按 Vite base
+ * 拼出相对路径，避免写死任何 CDN 地址。
+ */
+const ENTRY_BACKDROP_PATH =
+  "assets/imported/4e7bedfb97ef-0ab64807-composer-background-1796874913795.png";
+const entryBackdrop = element<HTMLElement>("#entry-backdrop");
+
+entryBackdrop.style.backgroundImage = `url("${import.meta.env.BASE_URL}${ENTRY_BACKDROP_PATH}")`;
+
 document.body.dataset.screen = "boot";
 
 function setScreen(screen: Screen) {
   document.body.dataset.screen = screen;
+  entryBackdrop.hidden = screen !== "entry";
   for (const [name, view] of Object.entries(views)) {
     view.hidden = name !== screen;
   }

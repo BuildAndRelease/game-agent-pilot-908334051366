@@ -6,3 +6,4 @@ playwright-report/
 production/
 test-results/
 .DS_Store
+public/assets/imported/

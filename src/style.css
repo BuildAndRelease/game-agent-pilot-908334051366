@@ -66,11 +66,54 @@ input:focus-visible {
 }
 
 .app-shell {
+  position: relative;
+  z-index: 1;
   width: min(100%, 520px);
   min-height: 100svh;
   margin: 0 auto;
   padding: max(18px, env(safe-area-inset-top)) 22px
     max(24px, env(safe-area-inset-bottom));
+}
+
+/*
+ * 首屏最外层背景：随附图片由 assets/imported 提供（路径由 main.ts 拼接
+ * Vite base 后写入）。只绑定在首屏上，游戏页与结算页不显示该层。
+ */
+.entry-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background-color: var(--ground);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.entry-backdrop-scrim {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: linear-gradient(
+    160deg,
+    rgb(7 17 14 / 58%),
+    rgb(7 17 14 / 74%)
+  );
+}
+
+/* 深色背景之上，首屏顶栏改用浅色文字以保持对比度。 */
+body[data-screen="entry"] .topbar {
+  color: var(--surface-strong);
+}
+
+body[data-screen="entry"] .brand-mark {
+  background: rgb(255 255 255 / 16%);
+}
+
+/* 首屏卡片略微透出背景图，同时保持正文可读性。 */
+body[data-screen="entry"] #entry-view {
+  background: rgb(248 247 239 / 88%);
+  backdrop-filter: blur(2px);
 }
 
 .topbar,
