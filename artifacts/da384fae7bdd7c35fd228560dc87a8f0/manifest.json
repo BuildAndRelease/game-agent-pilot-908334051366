@@ -1,0 +1,129 @@
+{
+  "manifest_version": 1,
+  "game_id": "9083340513665c4ae4088e5171c8f2ff",
+  "release_id": "da384fae7bdd7c35fd228560dc87a8f0",
+  "source_commit": "c001fbfe39adb67d5ee01bbd55b39119ccdce289",
+  "build_id": "f231a8c17eeaac218256c4da8adb8e21",
+  "input_manifest_sha256": "4eb3d456a6c9d198d45e8a3afffa42f4e86475fe366f6de33d6f48b82080a5d9",
+  "created_at": "2026-12-10T07:45:26.470173Z",
+  "bundle": {
+    "path": "bundle.zip",
+    "sha256": "342bc83ffc987213d050522d1ce489c6c444329c12426160f360234c2fa96810",
+    "bytes": 765746,
+    "entrypoint": "index.html"
+  },
+  "compatibility": [
+    {
+      "ruleset_version": "rules-4bf25db76eb3",
+      "ruleset_sha256": "4bf25db76eb30273ccf1aeeff4691b196609ac15f8e60b4e744dd7bed28b0828",
+      "schema_version": 3,
+      "schema_sha256": "5999c2ec2a338852a2837a231d113fdb8f9eb6232156a9bbc7f70701954cba64"
+    }
+  ],
+  "assets": [
+    {
+      "copy_id": "8b7776089e57acd9bacd28bcd677c02f",
+      "asset_version_id": "deefba5446546e94f4f003b3016012f8",
+      "sha256": "7c1d55672848a94f538da5d9cb509982e34028f7a0b9bcd6b750e7db687c4af8",
+      "bytes": 103560,
+      "path": "assets/used/homeIconD.png"
+    },
+    {
+      "copy_id": "814843524160f43497ffb0dc6682f27c",
+      "asset_version_id": "36a6660cc207d2907897671f1981300e",
+      "sha256": "18ba2048f4bd449a0475d432aff503e642a02e7e511dfa17b2c51b4476234c90",
+      "bytes": 16044,
+      "path": "public/assets/imported/18ba2048f4bd-36a6660c-composer-chime-1796872300352.wav"
+    },
+    {
+      "copy_id": "0a7538df8a849270cec1be9af6859d88",
+      "asset_version_id": "833fc040d40d764fa2ff754decd09066",
+      "sha256": "18ba2048f4bd449a0475d432aff503e642a02e7e511dfa17b2c51b4476234c90",
+      "bytes": 16044,
+      "path": "public/assets/imported/18ba2048f4bd-833fc040-composer-chime-1796885826786.wav"
+    },
+    {
+      "copy_id": "064ad58ec7d8a718739093768d73fee3",
+      "asset_version_id": "0ab64807482cb02398a37a006d53b769",
+      "sha256": "4e7bedfb97ef1fc47ef393ea6f2eb744ca784dc47f2c130874ae58927e93fa60",
+      "bytes": 344,
+      "path": "public/assets/imported/4e7bedfb97ef-0ab64807-composer-background-1796874913795.png"
+    },
+    {
+      "copy_id": "27cc11f46cf161e5f400a44d29853c83",
+      "asset_version_id": "1e757d54627cc5e1115154a9a4484821",
+      "sha256": "4e7bedfb97ef1fc47ef393ea6f2eb744ca784dc47f2c130874ae58927e93fa60",
+      "bytes": 344,
+      "path": "public/assets/imported/4e7bedfb97ef-1e757d54-composer-background-1796872897588.png"
+    },
+    {
+      "copy_id": "7cd32c0bf1d106a9971d371ffee0f4b0",
+      "asset_version_id": "c5b4c2c0b5adad3eccb373780c3f96e4",
+      "sha256": "4e7bedfb97ef1fc47ef393ea6f2eb744ca784dc47f2c130874ae58927e93fa60",
+      "bytes": 344,
+      "path": "public/assets/imported/4e7bedfb97ef-c5b4c2c0-composer-background-1796872430405.png"
+    },
+    {
+      "copy_id": "e8c7580a85e1d5cc2b53825ca5ca1a68",
+      "asset_version_id": "d290220f84adb1395665740c5e0d5593",
+      "sha256": "4e7bedfb97ef1fc47ef393ea6f2eb744ca784dc47f2c130874ae58927e93fa60",
+      "bytes": 344,
+      "path": "public/assets/imported/4e7bedfb97ef-d290220f-composer-background-1796875881652.png"
+    },
+    {
+      "copy_id": "dd5a8ffe525e20a9df94e66d18e17b8f",
+      "asset_version_id": "307cb7b0bf971b90639148f891be9adc",
+      "sha256": "5533e7ceb197fbfc4cfc1c88b88dc8e0cd5590c598c0bb74522da078e5a2ef53",
+      "bytes": 70,
+      "path": "public/assets/imported/5533e7ceb197-307cb7b0-composer-pixel-1796885826786.png"
+    },
+    {
+      "copy_id": "24a1f88bdcdb519e5b6fabb448d3d110",
+      "asset_version_id": "413b7421cc32e640663fe0f9773a7e6a",
+      "sha256": "5533e7ceb197fbfc4cfc1c88b88dc8e0cd5590c598c0bb74522da078e5a2ef53",
+      "bytes": 70,
+      "path": "public/assets/imported/5533e7ceb197-413b7421-composer-pixel-1796872300352.png"
+    },
+    {
+      "copy_id": "fc2931701d6b0ac1835f0419777cee97",
+      "asset_version_id": "07bd63d34cf0959780cc43a9299fca20",
+      "sha256": "7c1d55672848a94f538da5d9cb509982e34028f7a0b9bcd6b750e7db687c4af8",
+      "bytes": 103560,
+      "path": "public/assets/imported/7c1d55672848-07bd63d3-homeIconD.png"
+    },
+    {
+      "copy_id": "a80ada160bd86aa791f4b9a6c06d4806",
+      "asset_version_id": "1a01dd62a858530f328cd544d5b5a404",
+      "sha256": "7c1d55672848a94f538da5d9cb509982e34028f7a0b9bcd6b750e7db687c4af8",
+      "bytes": 103560,
+      "path": "public/assets/imported/7c1d55672848-1a01dd62-homeIconD.png"
+    },
+    {
+      "copy_id": "76f5fa78fd95c6d798a0e144a99f27fe",
+      "asset_version_id": "c0193692fc302259c2dd3d3d89baf951",
+      "sha256": "7c1d55672848a94f538da5d9cb509982e34028f7a0b9bcd6b750e7db687c4af8",
+      "bytes": 103560,
+      "path": "public/assets/imported/7c1d55672848-c0193692-homeIconD.png"
+    },
+    {
+      "copy_id": "0d4bf845196836f4cef3124bd931aa48",
+      "asset_version_id": "fe0d3795f9ef428229272f92d44eef41",
+      "sha256": "7c1d55672848a94f538da5d9cb509982e34028f7a0b9bcd6b750e7db687c4af8",
+      "bytes": 103560,
+      "path": "public/assets/imported/7c1d55672848-fe0d3795-homeIconD.png"
+    }
+  ],
+  "toolchain": {
+    "template_version": "phaser-v3",
+    "sdk_version": "platform-game-sdk-1",
+    "runner_image": "sandbox-template:iyz8ox274y90nuqxjnn4",
+    "toolchain_lock_sha256": "4eb3d456a6c9d198d45e8a3afffa42f4e86475fe366f6de33d6f48b82080a5d9"
+  },
+  "verification": {
+    "gate_policy_version": "universal-gate-v1",
+    "report_ids": [
+      "dd60c87929b5e4e077b84c0fddedab75"
+    ],
+    "status": "passed"
+  }
+}
