@@ -113,6 +113,15 @@ const entryBackdrop = element<HTMLElement>("#entry-backdrop");
 
 entryBackdrop.style.backgroundImage = `url("${import.meta.env.BASE_URL}${ENTRY_BACKDROP_PATH}")`;
 
+/**
+ * 游戏 ICON 的地址：同样由 Vite base 拼接相对路径，素材不入 Git。
+ */
+const BRAND_ICON_PATH =
+  "assets/imported/7c1d55672848-c0193692-homeIconD.png";
+const brandIcon = element<HTMLImageElement>("#brand-icon");
+
+brandIcon.src = `${import.meta.env.BASE_URL}${BRAND_ICON_PATH}`;
+
 document.body.dataset.screen = "boot";
 
 function setScreen(screen: Screen) {

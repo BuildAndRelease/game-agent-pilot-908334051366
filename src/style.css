@@ -139,14 +139,13 @@ body[data-screen="entry"] #entry-view {
 }
 
 .brand-mark {
-  display: grid;
+  display: block;
+  flex: 0 0 auto;
   width: 27px;
   height: 27px;
-  place-items: center;
   border-radius: 50%;
   background: var(--ink);
-  color: var(--gold);
-  font-size: 14px;
+  object-fit: cover;
 }
 
 .environment-badge {
