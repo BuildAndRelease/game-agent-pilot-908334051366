@@ -23,6 +23,10 @@ import type {
   RewardRanking,
 } from "./platform/types";
 import { SaveAdapter, userFacingSaveError } from "./save/adapter";
+import {
+  effectsEnabledFromStorage,
+  storeEffectsEnabled,
+} from "./fx/preference";
 
 type Screen = "boot" | "entry" | "login" | "game" | "reward" | "error";
 type IdentityMode = "guest" | "formal";
@@ -65,6 +69,7 @@ const startGameButton = element<HTMLButtonElement>("#start-game");
 const retrySaveButton = element<HTMLButtonElement>("#retry-save");
 const leaveGameButton = element<HTMLButtonElement>("#leave-game");
 const pauseGameButton = element<HTMLButtonElement>("#pause-game");
+const fxToggleButton = element<HTMLButtonElement>("#fx-toggle");
 const touchControls = element<HTMLElement>("#touch-controls");
 const entryRankingButton = element<HTMLButtonElement>("#entry-ranking");
 const entryMessage = element<HTMLElement>("#entry-message");
@@ -102,6 +107,15 @@ let pendingLeaderboard = false;
 let softDropTimer: number | undefined;
 let hudStatus: TetrisHud["status"] = "menu";
 let pausedForReward = false;
+let effectsEnabled = effectsEnabledFromStorage();
+
+/** Reflect the persisted effects preference on the HUD toggle. */
+function renderFxToggle() {
+  fxToggleButton.textContent = effectsEnabled ? "特效 开" : "特效 关";
+  fxToggleButton.setAttribute("aria-pressed", String(effectsEnabled));
+}
+
+renderFxToggle();
 
 /**
  * 首屏背景图的地址：随附素材放在 public/assets/imported 中，按 Vite base
@@ -796,6 +810,7 @@ async function prepareGame() {
       handleFinish(run);
     },
   });
+  activeGame.setEffectsEnabled(effectsEnabled);
 }
 
 function beginRound() {
@@ -911,6 +926,12 @@ sendCodeButton.addEventListener("click", () => void sendCode());
 loginForm.addEventListener("submit", (event) => void submitLogin(event));
 startGameButton.addEventListener("click", beginRound);
 pauseGameButton.addEventListener("click", () => activeGame?.togglePause());
+fxToggleButton.addEventListener("click", () => {
+  effectsEnabled = !effectsEnabled;
+  storeEffectsEnabled(effectsEnabled);
+  renderFxToggle();
+  activeGame?.setEffectsEnabled(effectsEnabled);
+});
 retrySaveButton.addEventListener("click", () => void retrySave());
 leaveGameButton.addEventListener("click", () => {
   stopSoftDrop();

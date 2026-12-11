@@ -6,6 +6,7 @@ import {
   pieceCells,
   type ActivePiece,
   type Board,
+  type LockEvent,
   type PieceKind,
 } from "../src/game/domain/tetris";
 import {
@@ -220,5 +221,48 @@ describe("drop mechanics", () => {
     // Assert
     expect(engine.gameOver).toBe(true);
     expect(engine.score).toBeGreaterThan(0);
+  });
+});
+
+describe("lock observation hook", () => {
+  it("reports cleared rows with the pre-clear cell colours", () => {
+    // Arrange
+    const engine = engineWithBoard();
+    const events: LockEvent[] = [];
+    engine.onLock = (event) => events.push(event);
+    fillRow(engine.board, 19, 0, 9, "J");
+    // Reopen the two columns the O piece will fill.
+    engine.board[19][3] = null;
+    engine.board[19][4] = null;
+    setActive(engine, { kind: "O", rotation: 0, x: 3, y: 18 });
+
+    // Act
+    engine.hardDrop();
+
+    // Assert
+    expect(events).toHaveLength(1);
+    expect(events[0].clearedRows).toEqual([19]);
+    expect(events[0].board[19][3]).toBe("O");
+    expect(events[0].board[19][0]).toBe("J");
+    expect(engine.lines).toBe(1);
+  });
+
+  it("reports the hard drop distance and emits nothing on a plain move", () => {
+    // Arrange
+    const engine = engineWithBoard();
+    const events: LockEvent[] = [];
+    engine.onLock = (event) => events.push(event);
+    setActive(engine, { kind: "O", rotation: 0, x: 4, y: 0 });
+
+    // Act
+    engine.moveHorizontal(1);
+    const movedWithoutLock = events.length;
+    engine.hardDrop();
+
+    // Assert
+    expect(movedWithoutLock).toBe(0);
+    expect(events).toHaveLength(1);
+    expect(events[0].hardDropDistance).toBeGreaterThan(0);
+    expect(events[0].clearedRows).toEqual([]);
   });
 });

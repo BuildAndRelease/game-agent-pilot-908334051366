@@ -27,6 +27,24 @@ export interface CellPosition {
 export type BoardCell = PieceKind | null;
 export type Board = BoardCell[][];
 
+/**
+ * Observation payload emitted when a piece locks. Purely informational: the
+ * engine has already written the cells and removed full rows before handing
+ * this out, and no consumer can influence the outcome.
+ */
+export interface LockEvent {
+  /** The piece that just locked. */
+  readonly piece: ActivePiece;
+  /** Absolute cells the piece occupied when it locked. */
+  readonly cells: CellPosition[];
+  /** Board contents after the lock, before full rows were removed. */
+  readonly board: Board;
+  /** Row indices removed by this lock, in pre-clear coordinates. */
+  readonly clearedRows: number[];
+  /** Cells travelled by a hard drop; 0 for gravity or soft-drop locks. */
+  readonly hardDropDistance: number;
+}
+
 export interface EngineSnapshot {
   board: Board;
   active: ActivePiece | null;
@@ -300,6 +318,8 @@ export class TetrisEngine {
   lines = 0;
   level = 1;
   gameOver = false;
+  /** Optional observer notified after every lock; never affects the rules. */
+  onLock: ((event: LockEvent) => void) | null = null;
 
   private queue: PieceKind[] = [];
   private gravityAccumulator = 0;
@@ -424,7 +444,7 @@ export class TetrisEngine {
       this.config.maxScore,
       this.score + distance * this.config.hardDropPointsPerCell,
     );
-    this.lockPiece();
+    this.lockPiece(distance);
     return distance;
   }
 
@@ -503,7 +523,7 @@ export class TetrisEngine {
     }
   }
 
-  private lockPiece(): void {
+  private lockPiece(hardDropDistance = 0): void {
     if (!this.active) return;
     const piece = this.active;
     const cells = pieceCells(piece);
@@ -520,7 +540,11 @@ export class TetrisEngine {
     }
     this.active = null;
 
-    const cleared = this.clearFullRows();
+    // Snapshot for presentation layers, taken after the lock and before the
+    // rows disappear, so each cleared cell keeps its original colour.
+    const boardBeforeClear: Board = this.board.map((row) => row.slice());
+    const clearedRows = this.clearFullRows();
+    const cleared = clearedRows.length;
     if (cleared > 0) {
       const table = this.config.lineScores;
       const points = table[Math.min(cleared, table.length - 1)] ?? 0;
@@ -532,6 +556,14 @@ export class TetrisEngine {
       this.level = Math.floor(this.lines / this.config.linesPerLevel) + 1;
     }
 
+    this.onLock?.({
+      piece,
+      cells,
+      board: boardBeforeClear,
+      clearedRows,
+      hardDropDistance,
+    });
+
     if (lockedAboveTop) {
       this.gameOver = true;
       return;
@@ -541,17 +573,17 @@ export class TetrisEngine {
     this.spawnNext();
   }
 
-  private clearFullRows(): number {
+  private clearFullRows(): number[] {
     const fullRows: number[] = [];
     this.board.forEach((row, index) => {
       if (row.every((cell) => cell !== null)) fullRows.push(index);
     });
-    if (fullRows.length === 0) return 0;
+    if (fullRows.length === 0) return fullRows;
     const kept = this.board.filter((_, index) => !fullRows.includes(index));
     const fresh: Board = Array.from({ length: fullRows.length }, () =>
       Array.from({ length: this.config.boardWidth }, () => null as BoardCell),
     );
     this.board = [...fresh, ...kept];
-    return fullRows.length;
+    return fullRows;
   }
 }

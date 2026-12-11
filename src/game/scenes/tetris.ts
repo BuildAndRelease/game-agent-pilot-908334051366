@@ -4,8 +4,10 @@ import {
   pieceCells,
   type ActivePiece,
   type Board,
+  type LockEvent,
   type PieceKind,
 } from "../domain/tetris";
+import { TetrisEffects } from "../../fx/tetrisEffects";
 
 export type TetrisStatus = "menu" | "playing" | "paused" | "over";
 
@@ -257,6 +259,7 @@ function buildMenuScene(callbacks: TetrisCallbacks): Phaser.Scene {
 function buildPlayScene(callbacks: TetrisCallbacks): Phaser.Scene {
   return new (class TetrisScene extends Phaser.Scene {
     private engine = new TetrisEngine();
+    private fx?: TetrisEffects;
     private graphics?: Phaser.GameObjects.Graphics;
     private nextLabel?: Phaser.GameObjects.Text;
     private holdLabel?: Phaser.GameObjects.Text;
@@ -277,6 +280,9 @@ function buildPlayScene(callbacks: TetrisCallbacks): Phaser.Scene {
       this.finished = false;
       this.playedMS = 0;
 
+      this.fx = new TetrisEffects(this, (kind) => PIECE_COLORS[kind]);
+      this.engine.onLock = (event) => this.handleLock(event);
+
       this.graphics = this.add.graphics();
       this.nextLabel = this.add.text(0, 0, "", font(12, "700"));
       this.holdLabel = this.add.text(0, 0, "", font(12, "700"));
@@ -289,6 +295,9 @@ function buildPlayScene(callbacks: TetrisCallbacks): Phaser.Scene {
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
         this.scale.off(Phaser.Scale.Events.RESIZE, this.draw, this);
         this.input.keyboard?.off("keydown", this.handleKey, this);
+        this.engine.onLock = null;
+        this.fx?.destroy();
+        this.fx = undefined;
       });
 
       this.draw();
@@ -352,34 +361,33 @@ function buildPlayScene(callbacks: TetrisCallbacks): Phaser.Scene {
       if (this.paused) return;
       switch (event.code) {
         case "ArrowLeft":
-          this.engine.moveHorizontal(-1);
+          this.move(-1);
           break;
         case "ArrowRight":
-          this.engine.moveHorizontal(1);
+          this.move(1);
           break;
         case "ArrowDown":
-          this.engine.softDrop();
+          this.softDropStep();
           break;
         case "ArrowUp":
         case "KeyX":
-          this.engine.rotate(1);
+          this.rotate();
           break;
         case "KeyZ":
-          this.engine.rotate(-1);
+          this.rotateCounter();
           break;
         case "Space":
-          this.engine.hardDrop();
+          this.hardDrop();
           break;
         case "KeyC":
         case "ShiftLeft":
         case "ShiftRight":
-          this.engine.hold();
+          this.holdPiece();
           break;
         default:
           return;
       }
       event.preventDefault();
-      this.afterInput();
     }
 
     private afterInput() {
@@ -400,9 +408,17 @@ function buildPlayScene(callbacks: TetrisCallbacks): Phaser.Scene {
       this.afterInput();
     }
 
+    rotateCounter() {
+      if (this.paused || this.finished) return;
+      this.engine.rotate(-1);
+      this.afterInput();
+    }
+
     softDropStep() {
       if (this.paused || this.finished) return;
+      const before = this.engine.active;
       this.engine.softDrop();
+      this.trackDropTrail(before);
       this.afterInput();
     }
 
@@ -420,11 +436,52 @@ function buildPlayScene(callbacks: TetrisCallbacks): Phaser.Scene {
 
     update(_time: number, delta: number) {
       if (this.paused || this.finished) return;
+      const before = this.engine.active;
       this.engine.tick(delta);
+      this.trackDropTrail(before);
       this.playedMS += Math.max(0, delta);
       this.draw();
       this.emitHud();
       if (this.engine.gameOver) this.finish();
+    }
+
+    /** Enable or disable the presentation-only effects layer. */
+    setEffectsEnabled(enabled: boolean) {
+      this.fx?.setEnabled(enabled);
+    }
+
+    /**
+     * Reaction to a lock, driven by the engine's observational `onLock` hook.
+     * All coordinates are recomputed so the effect matches the current layout.
+     */
+    private handleLock(event: LockEvent) {
+      const fx = this.fx;
+      if (!fx) return;
+      const layout = computeLayout(this.scale.width, this.scale.height);
+      const visibleCells = event.cells.filter(
+        (cell) => cell.y >= 0 && cell.y < event.board.length,
+      );
+      if (event.clearedRows.length > 0) {
+        fx.clearRows(event.clearedRows, event.board, layout);
+      }
+      if (event.hardDropDistance > 0) {
+        fx.hardDropImpact(
+          visibleCells,
+          event.piece.kind,
+          layout,
+          event.hardDropDistance,
+        );
+      }
+    }
+
+    /** Fading ghosts behind a piece that just fell one or two cells. */
+    private trackDropTrail(before: ActivePiece | null) {
+      const after = this.engine.active;
+      if (!before || !after || after === before) return;
+      if (after.kind !== before.kind || after.y <= before.y) return;
+      if (after.y - before.y > 2) return;
+      const layout = computeLayout(this.scale.width, this.scale.height);
+      this.fx?.dropTrail(pieceCells(before), before.kind, layout);
     }
 
     private finish() {
@@ -806,6 +863,13 @@ export class TetrisGame {
 
   togglePause() {
     (this.play as Phaser.Scene & { togglePause?(): void }).togglePause?.();
+  }
+
+  /** Turn the visual effects layer on or off without touching the rules. */
+  setEffectsEnabled(enabled: boolean) {
+    (
+      this.play as Phaser.Scene & { setEffectsEnabled?(value: boolean): void }
+    ).setEffectsEnabled?.(enabled);
   }
 
   moveLeft() {
